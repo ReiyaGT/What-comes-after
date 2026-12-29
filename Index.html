@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>What Comes After?</title>
+<style>
+:root{
+  --bg:#eaf0ff; --ink:#14235c; --block:#ffc93c; --edge:#c98f00; --on-block:#14235c;
+  --slot:#fff; --btn:#2646d6; --btn-text:#fff; --good:#137a45; --bad:#c2303a;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#0f1738; --ink:#eef2ff; --block:#ffc93c; --edge:#a87700; --on-block:#14235c;
+    --slot:#1c2857; --btn:#8fa6ff; --btn-text:#0f1738; --good:#5fe09a; --bad:#ff8a91;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:ui-rounded,"SF Pro Rounded",Nunito,"Arial Rounded MT Bold",system-ui,sans-serif;
+  min-height:100dvh;text-align:center;
+}
+main{max-width:420px;margin:0 auto;padding:20px 16px;display:flex;flex-direction:column;align-items:center;gap:14px}
+h1{font-size:1.05rem}
+[hidden]{display:none!important}
+.status{font-size:1.5rem;font-weight:800}
+.blocks{display:flex;gap:18px}
+.block{
+  width:128px;height:128px;border-radius:18px;display:grid;place-items:center;
+  font-size:92px;font-weight:900;line-height:1;
+}
+.q{background:var(--block);color:var(--on-block);box-shadow:0 8px 0 var(--edge)}
+.a{background:var(--slot);border:4px dashed currentColor}
+.a.done{border-style:solid;animation:pop .25s ease-out}
+.good{color:var(--good)} .bad{color:var(--bad)}
+@keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.a.done{animation:none}}
+.question{font-size:1.25rem;font-weight:700}
+.time{font-size:1.4rem;font-weight:800;font-variant-numeric:tabular-nums}
+button{
+  font:inherit;font-weight:800;font-size:1.15rem;border:0;border-radius:14px;
+  padding:14px 36px;background:var(--btn);color:var(--btn-text);cursor:pointer;
+}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+/* input tak terlihat, hanya untuk memunculkan keyboard HP */
+#input{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0}
+.hint{font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Mode: Classic</h1>
+  <input id="input" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Type your answer">
+
+  <p class="status" id="status" aria-live="polite">Ready?</p>
+  <button id="start">Start</button>
+
+  <div class="blocks" id="blocks" hidden>
+    <div class="block q" id="qBlock"></div>
+    <div class="block a" id="aBlock">?</div>
+  </div>
+  <p class="question" id="question" hidden></p>
+  <p class="time" id="time" hidden></p>
+  <button class="hint" id="kb" hidden>Show keyboard</button>
+  <button id="again" hidden>Play again</button>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const input = $('input');
+let letter = '', answer = '', startTime = 0, playing = false, raf = 0;
+
+function newRound(){
+  // A sampai Y saja, karena Z tidak punya huruf berikutnya
+  let next;
+  do { next = String.fromCharCode(65 + Math.floor(Math.random() * 25)); } while (next === letter);
+  letter = next;
+  answer = String.fromCharCode(letter.charCodeAt(0) + 1); // kunci jawaban otomatis
+
+  $('start').hidden = $('again').hidden = true;
+  $('status').hidden = true;
+  $('status').className = 'status';
+  $('blocks').hidden = $('question').hidden = $('time').hidden = false;
+  $('qBlock').textContent = letter;
+  $('aBlock').textContent = '?';
+  $('aBlock').className = 'block a';
+  $('question').textContent = `What comes after ${letter} in the alphabet?`;
+  $('time').textContent = 'Time: 0.00 s';
+
+  input.value = '';
+  input.focus(); // harus langsung di dalam tap agar keyboard HP muncul
+
+  playing = true;
+  // waktu mulai dihitung setelah huruf benar-benar tampil di layar
+  cancelAnimationFrame(raf);
+  startTime = 0;
+  raf = requestAnimationFrame(() => requestAnimationFrame(now => {
+    startTime = now;
+    tick();
+  }));
+}
+
+function tick(){
+  if (!playing) return;
+  $('time').textContent = `Time: ${(Math.max(0, performance.now() - startTime) / 1000).toFixed(2)} s`;
+  raf = requestAnimationFrame(tick);
+}
+
+function submit(guess){
+  if (!playing || !startTime) return;
+  const seconds = (performance.now() - startTime) / 1000;
+  playing = false;
+  cancelAnimationFrame(raf);
+
+  const correct = guess === answer;
+  const tone = correct ? 'good' : 'bad';
+  $('status').textContent = correct
+    ? `Correct! The answer is ${answer}`
+    : `Wrong! You typed ${guess}. The answer is ${answer}`;
+  $('status').className = `status ${tone}`;
+  $('status').hidden = false;
+  $('aBlock').textContent = answer;
+  $('aBlock').className = `block a done ${tone}`;
+  $('time').textContent = `Time: ${seconds.toFixed(2)} s`;
+  $('question').hidden = true;
+  $('kb').hidden = true;
+  $('again').hidden = false;
+  input.blur();
+}
+
+input.addEventListener('input', () => {
+  const match = input.value.toUpperCase().match(/[A-Z]/);
+  input.value = '';
+  if (match) submit(match[0]);
+});
+
+// kalau keyboard tertutup saat bermain, sediakan tombol untuk membukanya lagi
+input.addEventListener('blur', () => { if (playing) $('kb').hidden = false; });
+input.addEventListener('focus', () => { $('kb').hidden = true; });
+$('kb').addEventListener('click', () => input.focus());
+
+$('start').addEventListener('click', newRound);
+$('again').addEventListener('click', newRound);
+</script>
+</body>
+</html>
