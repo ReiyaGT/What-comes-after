@@ -142,7 +142,7 @@ input.addEventListener('blur', () => { if (playing) $('kb').hidden = false; });
 input.addEventListener('focus', () => { $('kb').hidden = true; });
 $('kb').addEventListener('click', () => input.focus());
 
-$('start').addEventListener('click', newRound);
+window.addEventListener('DOMContentLoaded', () => {     $('start').focus(); });
 $('again').addEventListener('click', newRound);
 </script>
 </body>
